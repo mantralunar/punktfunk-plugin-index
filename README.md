@@ -1,42 +1,62 @@
-# MantraLunar Punktfunk Plugin Catalogue
+# MantraLunar · Punktfunk Plugin Catalogue
 
-Experimental GitHub Pages-hosted, read-only npm-compatible registry. **No npm account, npm publish, package registry service or homelab containers.** Uses the original working AppImage plugin v0.1.2 tarball, unchanged. All runtime dependencies are already bundled.
+An independent plugin source for [Punktfunk](https://docs.punktfunk.unom.io/), bringing native Linux AppImage integration to the Punktfunk game library.
 
-## Trial setup
+The catalogue is hosted on GitHub Pages and is designed to support installation and updates directly through the Punktfunk Web UI.
 
-1. Create an empty **public** GitHub repository named `punktfunk-plugin-index`, owned by your account.
-2. Extract this ZIP and upload the **contents** of the project directory, including the hidden `.github` directory, to its `main` branch.
-3. Under repository Settings → Pages → Build and deployment, set Source to **GitHub Actions**.
-4. Under Actions → Build and test plugin catalogue, choose Run workflow (or push to main again).
-5. Wait for all three jobs (build, deploy, verify-live) to succeed. The final job prints the exact catalogue URL. For a repository at `mantralunar/punktfunk-plugin-index`, the default is:
+## Available plugins
 
-   `https://mantralunar.github.io/punktfunk-plugin-index/v1/index.json`
+| Plugin | Description | Platform |
+| --- | --- | --- |
+| **AppImage** | Automatically discovers AppImage games and imports their embedded metadata and artwork into the Punktfunk library. | Linux |
 
-6. Open Punktfunk → Plugins → Sources → Add source. Name: MantraLunar. Paste the catalogue URL. Leave public key blank for this unsigned experimental trial.
-7. Open Browse and locate AppImage. If already installed as `@mantralunar/plugin-appimage` 0.1.2, it may show installed, rather than offering an update. Do not remove your working plugin just to test. Test a future version when available. The native host UI still needs a live installation/update test; successful Bun installation alone does not prove host compatibility.
+## Installation
 
-Do not add the source if the live verification fails. The likely failure is GitHub Pages' handling of encoded slash requests for scoped package names, or Bun resolving a dependency outside the static catalogue. The Actions logs show the failed request or installer diagnostic. There is no fallback to weakening Punktfunk security.
+> [!NOTE]
+> The AppImage plugin has been used successfully on RakuOS. The GitHub Pages distribution channel is currently experimental; native catalogue installation and updates are still being validated. Check the [deployment workflow](https://github.com/mantralunar/punktfunk-plugin-index/actions/workflows/pages.yml) before using this source.
 
-## File layout
+### Add the plugin source
 
-- packages/ contains immutable released tarballs. This trial includes the actual original v0.1.2.
-- release-reviews.json records the date the release was selected for the catalogue by its maintainer. The initial date is for this experimental packaging check, not an independent security review or an endorsement from unom.
-- scripts/build.py generates the static registry, catalogue, and byte-for-byte copies of the tarballs.
-- scripts/smoke.py validates the catalogue integrity pin and installs the package using npm or Bun in a temporary clean directory with lifecycle scripts disabled.
-- .github/workflows/pages.yml runs both local installer checks, deploys Pages, and validates the live deployment with Bun.
+1. Open the Punktfunk Web UI.
+2. Navigate to **Plugins → Sources**.
+3. Select **Add source**.
+4. Enter **MantraLunar** as the source name and the following catalogue URL:
 
-The static registry exposes `registry/@mantralunar/plugin-appimage` as an extensionless JSON file. npm/Bun request the percent-encoded scoped name and the static host must correctly decode it. The metadata's dist.tarball points to the co-hosted immutable archive. Pages serves both package metadata and tarballs, so no separate GitHub Release is necessary for this trial. Future automation can ingest GitHub Release assets; currently dropping a new tarball into this repo is the one manual publishing step.
+   ```text
+   https://mantralunar.github.io/punktfunk-plugin-index/v1/index.json
+   ```
 
-## Publish a new version
+5. Leave the public key field empty if you choose to trust this unsigned third-party catalogue.
+6. Open the plugin browser, select **AppImage**, and install it.
 
-Keep the internal manifest name and plugin ID unchanged. Add the actual release archive as `packages/mantralunar-plugin-appimage-MAJOR.MINOR.PATCH.tgz`, add its review date to release-reviews.json and commit. Never replace an existing version's bytes. The generator selects the highest stable version, retains previous versions' package metadata and calculates integrity from the actual archived bytes. The catalogue pins one version only. The workflow re-tests the package and re-deploys Pages. Punktfunk should then offer the pinned version as an update.
+### Configure the AppImage plugin
 
-Minimum host 0.49.0 is the known working installation in this project, not a verified minimum compatibility test.
+- Set the directory containing your AppImages (defaults to `~/Games` on the Punktfunk host).
+- Approve read access to your game directory.
+- Approve write access to the dedicated artwork cache at `~/.cache/punktfunk/appimage-artwork`. If the directory does not exist, create it on the host as the user running Punktfunk.
+- Allow the plugin to complete its initial scan.
 
-## Security and limitations
+Your compatible games should then appear in the Punktfunk library, ready to launch and stream.
 
-Initial catalogue is unsigned to reduce setup complexity. It still declares an exact SHA512 package integrity hash. This checks the tarball against the index, but does NOT protect against someone who can change both files. Only add a GitHub account/repository you control and protect that account. Do not confuse the External source badge with official verification. Ed25519 signature support can be added after this proof of concept passes; do not put private signing keys in public repositories. No permissions within the existing plugin or sandbox have changed.
+### Requirements
 
-Local npm static-server installation of v0.1.2 succeeded. Bun and actual Punktfunk catalogue installation/update have not yet been tested in this environment; the workflow is intended to establish whether GitHub Pages and Bun work together. Current hosting and deployment are not yet performed.
+- A Linux Punktfunk host with the plugin runner enabled. The catalogue currently targets Punktfunk 0.49.0 or later; broader version compatibility has not been established.
+- `unsquashfs` from the squashfs-tools package.
+- Executable Type 2 AppImages containing supported AppStream metadata.
 
-Reference: https://docs.punktfunk.unom.io/docs/developers/writing-plugins
+## AppImage integration
+
+The plugin uses the information already embedded in each AppImage. It is not a metadata scraper.
+
+### Features
+
+- Imports AppStream names, descriptions, developers, categories and keywords.
+- Imports compatible embedded artwork, including portraits, heroes, headers and logos.
+- Automatically discovers new games and updates existing library entries.
+- Removes plugin-managed entries when their AppImages disappear from a successfully scanned directory.
+- Preserves game identity across file renames and application updates.
+- Scans at startup, after watched filesystem changes and every 15 minutes.
+- Uses file-stability checks to reduce the risk of importing incomplete downloads or synchronised files.
+- Supports optional recursive scanning and importing non-game applications.
+
+No SteamGridDB or IGDB API keys, external metadata services, additional background daemons or FUSE mounts are required for discovery.
