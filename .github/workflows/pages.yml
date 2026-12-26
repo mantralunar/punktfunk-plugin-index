@@ -41,11 +41,50 @@ jobs:
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: python3 scripts/build.py --base-url "$BASE_URL" --output site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-site
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+  sign:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-site
+          path: site
+      - name: Determine Punktfunk signature encoding
+        id: encoding
+        env:
+          INDEX_SIGNATURE_FORMAT: ${{ vars.INDEX_SIGNATURE_FORMAT }}
+        run: |
+          set -euo pipefail
+          format="$(node scripts/sign.mjs detect)"
+          printf 'format=%s\n' "$format" >> "$GITHUB_OUTPUT"
+          printf 'Detected signature encoding: %s\n' "$format"
+      - name: Sign catalogue and check against pinned public key
+        env:
+          INDEX_SIGNING_KEY: ${{ secrets.INDEX_SIGNING_KEY }}
+          SIGNATURE_FORMAT: ${{ steps.encoding.outputs.format }}
+        run: |
+          set -euo pipefail
+          node scripts/sign.mjs sign site/v1/index.json "$SIGNATURE_FORMAT"
+          node scripts/sign.mjs verify site/v1/index.json
+          cp public-key.txt site/public-key.txt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
   deploy:
-    needs: build
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -75,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in {1..12}; do
-            if python3 scripts/smoke.py --base-url "$BASE_URL" --installer bun; then
+            if node scripts/sign.mjs verify-live "$BASE_URL" && python3 scripts/smoke.py --base-url "$BASE_URL" --installer bun; then
               printf 'Verified catalogue: %s/v1/index.json\n' "${BASE_URL%/}"
               exit 0
             fi

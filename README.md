@@ -26,7 +26,13 @@ The catalogue is hosted on GitHub Pages and is designed to support installation 
    https://mantralunar.github.io/punktfunk-plugin-index/v1/index.json
    ```
 
-5. Leave the public key field empty if you choose to trust this unsigned third-party catalogue.
+5. Paste the following public key into the source's public key field:
+
+   ```text
+   ed25519:Z69C4IZW1XBy1t1FmSE1a7Q8ybQmxS3gQmzrXxk5n9g=
+   ```
+
+   The key is also available in [public-key.txt](public-key.txt).
 6. Open the plugin browser, select **AppImage**, and install it.
 
 ### Configure the AppImage plugin

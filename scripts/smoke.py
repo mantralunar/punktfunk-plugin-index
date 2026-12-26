@@ -45,3 +45,17 @@ def smoke(base, installer):
         cmd=([installer,"install","--ignore-scripts","--no-audit","--no-fund",f"{name}@{version}"] if installer=="npm" else
              [installer,"add","--ignore-scripts",f"{name}@{version}"])
         subprocess.run(cmd,cwd=folder,env=env,check=True,timeout=180)
+        installed=folder/"node_modules"/name
+        manifest=json.loads((installed/"package.json").read_text())
+        assert manifest["version"]==version
+        assert manifest["punktfunk"]["id"]==p["id"]
+        for dep in manifest["dependencies"]:
+            assert (installed/"node_modules"/dep/"package.json").is_file() or (folder/"node_modules"/dep/"package.json").is_file(), f"Dependency missing: {dep}"
+    print(f"PASS: {installer} installed {name}@{version} using static registry; hash matches")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--base-url",required=True)
+    p.add_argument("--installer",choices=["npm","bun"],default="npm")
+    a=p.parse_args()
+    smoke(a.base_url,a.installer)
