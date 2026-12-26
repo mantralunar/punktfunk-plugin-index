@@ -8,6 +8,7 @@ import json
 import pathlib
 import re
 import shutil
+import subprocess
 import tarfile
 from urllib.parse import urlsplit
 
@@ -26,6 +27,26 @@ def put_json(file, obj):
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(obj, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
 
+def release_date(archive, version, overrides):
+    """Use a prior explicit review date or the date the maintainer added the archive."""
+    if version in overrides:
+        date = overrides[version]
+        if not isinstance(date, str) or datetime.date.fromisoformat(date).isoformat() != date:
+            raise ValueError(f"Invalid release date for {version}")
+        return date
+    relative = archive.relative_to(ROOT).as_posix()
+    history = subprocess.run(
+        ["git", "log", "--full-history", "--reverse", "--diff-filter=A",
+         "--format=%cI", "--", relative],
+        cwd=ROOT, capture_output=True, text=True, check=False)
+    if history.returncode or not history.stdout.strip():
+        raise ValueError(
+            f"No Git addition date for {relative}; commit the new archive and use a full checkout "
+            "(or supply an explicit date in release-reviews.json).")
+    first_commit = datetime.datetime.fromisoformat(history.stdout.splitlines()[0])
+    return first_commit.astimezone(datetime.timezone.utc).date().isoformat()
+
+
 def build(base, out):
     base = base.rstrip("/") + "/"
     url = urlsplit(base)
@@ -35,7 +56,11 @@ def build(base, out):
         raise ValueError("HTTPS required, except local testing")
     if out.exists():
         raise ValueError("Output directory must not already exist")
-    reviews = json.loads((ROOT/"release-reviews.json").read_text())
+    overrides_file = ROOT/"release-reviews.json"
+    overrides = json.loads(overrides_file.read_text()) if overrides_file.exists() else {}
+    if not isinstance(overrides, dict):
+        raise ValueError("release-reviews.json must be a version-to-date object")
+    reviews = {}
     manifests = {}
     for archive in sorted((ROOT/"packages").glob("*.tgz")):
         raw = archive.read_bytes()
@@ -59,13 +84,13 @@ def build(base, out):
         m["dist"] = {"tarball": base+"tarballs/"+archive.name,
                      "integrity": "sha512-"+digest("sha512",raw),
                      "shasum": hashlib.sha1(raw).hexdigest()}
+        reviews[v] = release_date(archive, v, overrides)
         manifests[v] = m
     if not manifests:
         raise ValueError("No packages found")
     latest = max(manifests, key=version_key)
     m = manifests[latest]
     reviewed = reviews[latest]
-    datetime.date.fromisoformat(reviewed)
     packument = {"_id": NAME, "name": NAME, "description": m["description"],
                  "dist-tags": {"latest": latest}, "versions": manifests}
     # Standard npm scoped packument request is /@scope%2fpackage.
@@ -81,6 +106,10 @@ def build(base, out):
                  "verification":{"reviewedAt":reviewed}}],
              "security":[]}
     put_json(out/"v1"/"index.json", index)
+    # Generated on every build; no bot commits or extra repository permissions.
+    put_json(out/"release-reviews.json", {
+        v: reviews[v] for v in sorted(reviews, key=version_key)
+    })
     (out/".nojekyll").touch()
     (out/"index.html").write_text('<!doctype html><meta charset="utf-8"><title>MantraLunar plugin catalogue</title><h1>MantraLunar plugin catalogue</h1><p>Experimental static registry. Add <a href="v1/index.json">v1/index.json</a> to Punktfunk.</p>', encoding="utf-8")
     print("Published metadata for", NAME, latest, "at", base)
