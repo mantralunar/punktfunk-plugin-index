@@ -81,7 +81,6 @@ jobs:
           set -euo pipefail
           node scripts/sign.mjs sign site/v1/index.json "$SIGNATURE_FORMAT"
           node scripts/sign.mjs verify site/v1/index.json
-          cp public-key.txt site/public-key.txt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

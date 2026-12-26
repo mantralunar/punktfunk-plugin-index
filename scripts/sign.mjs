@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
-const keyPath = fileURLToPath(new URL('../public-key.txt', import.meta.url));
-const pin = readFileSync(keyPath, 'utf8').trim();
+// Publisher's public trust anchor; the private key is never committed.
+const pin = 'ed25519:Z69C4IZW1XBy1t1FmSE1a7Q8ybQmxS3gQmzrXxk5n9g=';
 const prefix = Buffer.from('302a300506032b6570032100', 'hex');
 function publicKey(value) {
   if (!/^ed25519:[A-Za-z0-9+/]{43}=$/.test(value)) throw Error('Invalid public key format');
@@ -45,7 +44,7 @@ function signFile(file, format) {
   const pub = publicKey(pin);
   if (privateKey.asymmetricKeyType !== 'ed25519' ||
       !createPublicKey(privateKey).export({format:'der',type:'spki'}).equals(pub.export({format:'der',type:'spki'}))) {
-    throw Error('Private key does not match public-key.txt');
+    throw Error('Private key does not match the pinned MantraLunar public key');
   }
   const data = readFileSync(file);
   const sig = encode(sign(null, data, privateKey), format);

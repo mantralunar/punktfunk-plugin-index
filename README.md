@@ -32,7 +32,6 @@ The catalogue is hosted on GitHub Pages and is designed to support installation 
    ed25519:Z69C4IZW1XBy1t1FmSE1a7Q8ybQmxS3gQmzrXxk5n9g=
    ```
 
-   The key is also available in [public-key.txt](public-key.txt).
 6. Open the plugin browser, select **AppImage**, and install it.
 
 ### Configure the AppImage plugin
